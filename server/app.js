@@ -57,7 +57,7 @@ function requestLogger() {
   };
 }
 
-export function createApp({ orderService, mercadoPagoService, mailService, authService, ticketService }) {
+export function createApp({ orderService, mercadoPagoService, mailService, authService, ticketService, campaignRepository, db }) {
   const app = express();
 
   app.use(corsMiddleware());
@@ -232,9 +232,65 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     res.send("ok");
   });
 
+  app.get("/admin/campaigns", requireAuth, requireRole("admin"), async (req, res) => {
+    try {
+      const campaigns = await campaignRepository.list();
+      return res.json({ ok: true, items: campaigns });
+    } catch (err) {
+      req.log.error({ err }, "[ADMIN] CAMPAIGNS_LIST_ERROR");
+      return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
+    }
+  });
+
+  app.post("/admin/campaigns", requireAuth, requireRole("admin"), async (req, res) => {
+    const code = String(req.body?.code ?? "").trim().toLowerCase();
+    const year = Number(req.body?.year);
+    const name = String(req.body?.name ?? "").trim();
+    if (!/^[a-z0-9_-]+$/.test(code) || !Number.isInteger(year) || !name) {
+      return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN" });
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const campaign = await campaignRepository.create({ code, year, name }, client);
+      await client.query("COMMIT");
+      return res.status(201).json({ ok: true, campaign });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      if (err.code === "23505") return res.status(409).json({ ok: false, error: "CAMPAIGN_CODE_EXISTS" });
+      req.log.error({ err }, "[ADMIN] CAMPAIGN_CREATE_ERROR");
+      return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/admin/campaigns/:code/activate", requireAuth, requireRole("admin"), async (req, res) => {
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const campaign = await campaignRepository.activate(req.params.code, client);
+      if (!campaign) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      }
+      await client.query("COMMIT");
+      return res.json({ ok: true, campaign });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      req.log.error({ err }, "[ADMIN] CAMPAIGN_ACTIVATE_ERROR");
+      return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
+    } finally {
+      client.release();
+    }
+  });
+
   app.get("/admin/orders", requireAuth, requireRole("admin"), async (req, res) => {
     try {
-      const orders = await orderService.getOrders();
+      const campaign = await campaignRepository.getByCode(req.query.campaignCode);
+      if (!campaign) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      const orders = await orderService.getOrders(campaign.id);
       req.log.info({ total: orders.length }, "[ADMIN] ADMIN_ORDERS_OK");
       return res.status(200).json({
         ok: true,
@@ -252,7 +308,9 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.get("/admin/stats", requireAuth, requireRole("admin", "viewer"), async (req, res) => {
     try {
-      const stats = await orderService.getStats();
+      const campaign = await campaignRepository.getByCode(req.query.campaignCode);
+      if (!campaign) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      const stats = await orderService.getStats(campaign.id);
       req.log.info({ stats }, "[ADMIN] STATS_OK");
       return res.status(200).json({ ok: true, stats });
     } catch (err) {
@@ -337,8 +395,10 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.post("/admin/tickets/status", requireAuth, requireRole("admin", "viewer"), async (req, res) => {
     try {
-      const { tickets } = req.body || {};
-      const result = await ticketService.getTicketsStatus(tickets);
+      const { tickets, campaignCode } = req.body || {};
+      const campaign = await campaignRepository.getByCode(campaignCode);
+      if (!campaign) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      const result = await ticketService.getTicketsStatus(tickets, { campaignId: campaign.id });
       if (!result.ok) return res.status(400).json(result);
 
       return res.status(200).json(result);

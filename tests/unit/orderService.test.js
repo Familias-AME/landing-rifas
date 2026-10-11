@@ -13,10 +13,10 @@ test("createPreferenceFlow -> INSUFFICIENT_STOCK si reserva devuelve menos", asy
   };
 
   const reservationRepo = {
-    reserveRandomTickets: async () => ["0001"], // devuelve menos que lo pedido
+    reserveRandomTickets: async () => ({ ok: false, numbers: ["0001"] }),
   };
 
-  const orderService = createOrderService({ db: fakeDb, orderRepo, reservationRepo });
+  const orderService = createOrderService(fakeDb, orderRepo, reservationRepo, { campaignId: "campaign-id" });
 
   // hack: el fake client necesita BEGIN/ROLLBACK/COMMIT
   fakeDb.connect = async () => ({

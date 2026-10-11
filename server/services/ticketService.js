@@ -1,5 +1,5 @@
 // services/ticketService.js
-export function createTicketService(reservationRepo) {
+export function createTicketService(reservationRepo, { campaignId, getCampaignId } = {}) {
   const normalize = (t) => String(t ?? "").trim().padStart(4, "0");
 
   const TicketState = Object.freeze({
@@ -73,11 +73,13 @@ export function createTicketService(reservationRepo) {
   }
 
   return {
-    async getTicketsStatus(inputTickets, { client } = {}) {
+    async getTicketsStatus(inputTickets, { client, campaignId: requestedCampaignId } = {}) {
       const norm = normalizeAndValidate(inputTickets);
       if (!norm.ok) return norm;
 
-      const rows = await reservationRepo.getTicketsStatus(norm.tickets, client);
+      const resolvedCampaignId = requestedCampaignId ?? campaignId ?? await getCampaignId?.();
+      if (!resolvedCampaignId) throw new Error("No active campaign found");
+      const rows = await reservationRepo.getTicketsStatus(resolvedCampaignId, norm.tickets, client);
 
       const byTicket = new Map(rows.map((r) => [String(r.ticket_number).trim(), r]));
 

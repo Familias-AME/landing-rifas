@@ -2,12 +2,12 @@ export function createOrderRepository(db) {
   const getExecutor = (client) => client || db;
 
   return {
-    async createOrder({ id, email, expiresAt }, client) {
+    async createOrder({ id, campaignId, email, expiresAt }, client) {
       const executor = getExecutor(client);
       await executor.query(
-        `INSERT INTO orders (id, status, email, expires_at)
-         VALUES ($1, 'PENDING', $2, $3)`,
-        [id, email, expiresAt]
+        `INSERT INTO orders (id, campaign_id, status, email, expires_at)
+         VALUES ($1, $2, 'PENDING', $3, $4)`,
+        [id, campaignId, email, expiresAt]
       );
     },
 
@@ -113,7 +113,7 @@ export function createOrderRepository(db) {
       };
     },
 
-    async getAllOrders(client) {
+    async getAllOrders(campaignId, client) {
       const executor = getExecutor(client);
 
       const { rows } = await executor.query(
@@ -124,8 +124,10 @@ export function createOrderRepository(db) {
         FROM orders o
         LEFT JOIN order_tickets ot
           ON ot.order_id = o.id
+        WHERE o.campaign_id = $1
         ORDER BY o.created_at DESC, ot.assigned_at ASC, ot.ticket_number ASC
-        `
+        `,
+        [campaignId]
       );
 
       if (!rows.length) return [];

@@ -1,6 +1,11 @@
 import { v4 as uuidv4 } from "uuid";
 
-export function createOrderService(db, orderRepo, reservationRepo) {
+export function createOrderService(db, orderRepo, reservationRepo, { campaignId, getCampaignId } = {}) {
+  async function requireCampaignId() {
+    const resolvedCampaignId = campaignId ?? await getCampaignId?.();
+    if (!resolvedCampaignId) throw new Error("No active campaign found");
+    return resolvedCampaignId;
+  }
 
   async function handlePaymentApprovedCore(orderId, paymentId, amount, client) {
     const changed = await orderRepo.markPaid(orderId, paymentId, amount, client);
@@ -74,10 +79,12 @@ export function createOrderService(db, orderRepo, reservationRepo) {
       try {
         await client.query("BEGIN");
 
-        await orderRepo.createOrder({ id: orderId, email, expiresAt }, client);
+        const currentCampaignId = await requireCampaignId();
+        await orderRepo.createOrder({ id: orderId, campaignId: currentCampaignId, email, expiresAt }, client);
 
         const { ok, numbers }  = await reservationRepo.reserveRandomTickets(
           orderId,
+          currentCampaignId,
           ticketsAmount,
           client
         );
@@ -140,18 +147,19 @@ export function createOrderService(db, orderRepo, reservationRepo) {
       return orderRepo.getExpiredPendingForUpdate(limit, client);
     },
 
-    async getOrders() {
-      return orderRepo.getAllOrders();
+    async getOrders(campaignId) {
+      return orderRepo.getAllOrders(campaignId ?? await requireCampaignId());
     },
 
-    async getStats() {
+    async getStats(campaignId) {
       const client = await db.connect();
       try {
+        const currentCampaignId = campaignId ?? await requireCampaignId();
         const [amountTotal, ticketsSold, ticketsPending, packs] = await Promise.all([
-          reservationRepo.getPaidAmountTotal(client),
-          reservationRepo.getTicketsSold(client),
-          reservationRepo.getTicketsPending(client),
-          reservationRepo.getSalesByPack(client),
+          reservationRepo.getPaidAmountTotal(currentCampaignId, client),
+          reservationRepo.getTicketsSold(currentCampaignId, client),
+          reservationRepo.getTicketsPending(currentCampaignId, client),
+          reservationRepo.getSalesByPack(currentCampaignId, client),
         ]);
 
         return {
