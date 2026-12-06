@@ -1,10 +1,9 @@
 const prizes = [
-  { place: '1º Premio', description: '1 Orden de compra por un Televisor 50"' },
-  { place: '2º Premio', description: '1 Orden de compra por una Tablet' },
-  { place: '3º Premio', description: '1 Olla Essen' },
-  { place: '4º Premio', description: '1 Combo de juguetes' },
-  { place: '5º Premio', description: '1 Caja de productos Havanna' },
-  { place: '6º Premio', description: '1 Combo de reposera y bolso térmico' },
+  { place: '🥇 1º Premio', description: 'Orden de compra para Smart TV de 50 pulgadas 📺' },
+  { place: '🥈 2º Premio', description: 'Kamado (¡ideal para tus mejores asados!) 🔥' },
+  { place: '🥉 3º Premio', description: 'Orden de compra para Tablet 📱' },
+  { place: '🏅 4º Premio', description: 'Orden de compra para Dron 🚁' },
+  { place: '🎁 5º Premio', description: 'Orden de compra en ConriBaby' },
 ];
 
 export function PrizesSection({ variant = "default" } = {}) {

@@ -21,7 +21,7 @@ export function Header({ variant = "default" } = {}) {
               font-extrabold text-white
               drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]
             ">
-              Bono FAME Argentina 2026
+              Bono FAME Argentina 2027
             </h2>
 
             <h3 className="

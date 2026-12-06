@@ -111,10 +111,15 @@ export function createMailService({ mode = "file" } = {}) {
     const numbersList = (numbers || []).join(" - ");
 
     const drawInfo =
-      "El sorteo se realizará el 6 de enero de 2026 por Lotería Nacional Nocturna.";
+      "El sorteo se realizará el 6 de enero de 2027 por Lotería Nacional Nocturna.";
+
+    const landingOrigin = process.env.MP_SUCCESS_URL
+      ? new URL(process.env.MP_SUCCESS_URL).origin
+      : "https://bono2026.fameargentina.org.ar";
+    const coronaUrl = `${landingOrigin}/assets/corona-para-imprimir.pdf`;
 
     const prizesRaw =
-      '1º Premio: 1 Orden de compra por un Televisor 50"|2º Premio: 1 Orden de compra por una Tablet|3º Premio: 1 Olla Essen|4º Premio: 1 combo de juguetes|5º Premio: 1 Caja de productos Havanna|6º Premio: 1 Combo de reposera y bolso térmico';
+      "1º Premio: Orden de compra para Smart TV de 50 pulgadas|2º Premio: Kamado (¡ideal para tus mejores asados!)|3º Premio: Orden de compra para Tablet|4º Premio: Orden de compra para Dron|5º Premio: Orden de compra en ConriBaby";
 
     const prizes = prizesRaw
       .split("|")
@@ -161,12 +166,12 @@ export function createMailService({ mode = "file" } = {}) {
         <div style="margin:24px 0 16px; padding:16px; background-color:#f0f9ff; border-left:4px solid #3b82f6; border-radius:4px">
           <p style="margin:8px 0; font-size:16px; line-height:1.6; color:#1e40af">
             Porque cada gesto suma y cada historia abraza,<br />
-            con la compra del Bono de Reyes de Familias AME Argentina queremos regalarte un cuento infantil, pensado para compartir, imaginar y también colorear en familia.
+            con la compra del Bono de Reyes de Familias AME Argentina queremos regalarte una corona para imprimir, recortar y armar en familia. ¡Ponétela y grabate o sacate una foto para FAME!
           </p>
           <p style="margin:12px 0 8px">
-            <a href="https://fameargentina.org.ar/cuento-infantil/" 
+            <a href="${coronaUrl}" 
                style="display:inline-block; background-color:#3b82f6; color:#ffffff; padding:12px 24px; text-decoration:none; border-radius:6px; font-weight:bold; font-size:16px">
-              📖 Descargar Cuento Infantil
+              👑 Descargar Corona para imprimir
             </a>
           </p>
         </div>
