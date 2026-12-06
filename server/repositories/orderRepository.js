@@ -81,8 +81,9 @@ export function createOrderRepository(db) {
         `
         SELECT
           o.id, o.status, o.email, o.amount, o.payment_id, o.created_at, o.expires_at,
-          ot.ticket_number, ot.assigned_at, ot.released_at, ot.release_reason
+          c.prizes_config, ot.ticket_number, ot.assigned_at, ot.released_at, ot.release_reason
         FROM orders o
+        JOIN campaigns c ON c.id = o.campaign_id
         LEFT JOIN order_tickets ot
           ON ot.order_id = o.id
         WHERE o.id = $1
@@ -99,6 +100,7 @@ export function createOrderRepository(db) {
         email: rows[0].email,
         amount: rows[0].amount,
         paymentId: rows[0].payment_id,
+        prizesConfig: rows[0].prizes_config,
         createdAt: rows[0].created_at,
         expiresAt: rows[0].expires_at,
         tickets: rows

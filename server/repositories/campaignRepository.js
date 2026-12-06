@@ -38,20 +38,20 @@ export function createCampaignRepository(db) {
     async list(client) {
       const executor = client ?? db;
       const { rows } = await executor.query(
-        `SELECT id, code, name, status, from_date, to_date, unit_price, created_at
+        `SELECT id, code, name, status, from_date, to_date, unit_price, prizes_config, created_at
          FROM campaigns
          ORDER BY created_at DESC`
       );
       return withPromotions(rows, executor);
     },
 
-    async create({ code, name, fromDate, toDate, unitPrice, promotions }, client) {
+    async create({ code, name, fromDate, toDate, unitPrice, promotions, prizesConfig }, client) {
       const executor = client ?? db;
       const { rows } = await executor.query(
-        `INSERT INTO campaigns (code, name, from_date, to_date, unit_price, status)
-         VALUES ($1, $2, $3, $4, $5, 'draft')
-         RETURNING id, code, name, status, from_date, to_date, unit_price, created_at`,
-        [code, name, fromDate, toDate, unitPrice]
+        `INSERT INTO campaigns (code, name, from_date, to_date, unit_price, prizes_config, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'draft')
+         RETURNING id, code, name, status, from_date, to_date, unit_price, prizes_config, created_at`,
+        [code, name, fromDate, toDate, unitPrice, prizesConfig]
       );
       await executor.query(
         `INSERT INTO tickets (campaign_id, number)
@@ -62,14 +62,15 @@ export function createCampaignRepository(db) {
       return (await withPromotions(rows, executor))[0];
     },
 
-    async update(code, { name, fromDate, toDate, unitPrice, promotions }, client) {
+    async update(code, { name, fromDate, toDate, unitPrice, promotions, prizesConfig }, client) {
       const executor = client ?? db;
       const { rows } = await executor.query(
         `UPDATE campaigns
-         SET name = $2, from_date = $3, to_date = $4, unit_price = $5
+         SET name = $2, from_date = $3, to_date = $4, unit_price = $5,
+             prizes_config = COALESCE($6, prizes_config)
          WHERE code = $1
-         RETURNING id, code, name, status, from_date, to_date, unit_price, created_at`,
-        [code, name, fromDate, toDate, unitPrice]
+         RETURNING id, code, name, status, from_date, to_date, unit_price, prizes_config, created_at`,
+        [code, name, fromDate, toDate, unitPrice, prizesConfig]
       );
       if (!rows[0]) return null;
       await replacePromotions(rows[0].id, promotions, executor);
@@ -87,16 +88,28 @@ export function createCampaignRepository(db) {
       await executor.query(`UPDATE campaigns SET status = 'draft' WHERE status = 'active'`);
       const { rows } = await executor.query(
         `UPDATE campaigns SET status = 'active' WHERE code = $1
-         RETURNING id, code, name, status, from_date, to_date, unit_price, created_at`,
+         RETURNING id, code, name, status, from_date, to_date, unit_price, prizes_config, created_at`,
         [code]
       );
       return rows[0] ? (await withPromotions(rows, executor))[0] : null;
     },
 
+    async getPrizesByOrderId(orderId) {
+      const { rows } = await db.query(
+        `SELECT c.prizes_config
+         FROM orders o
+         JOIN campaigns c ON c.id = o.campaign_id
+         WHERE o.id = $1`,
+        [orderId]
+      );
+      return rows[0]?.prizes_config ?? null;
+    },
+
     async getActive(client) {
       const executor = client ?? db;
       const { rows } = await executor.query(
-        `SELECT id, code, name, status, from_date, to_date, unit_price
+        `SELECT id, code, name, status, from_date, to_date, unit_price, prizes_config,
+                (from_date <= NOW() AND to_date > NOW() AND unit_price IS NOT NULL) AS sales_enabled
          FROM campaigns
          WHERE status = 'active'`
       );

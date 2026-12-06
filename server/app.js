@@ -44,6 +44,31 @@ function parsePricing(body) {
   return { unitPrice, promotions };
 }
 
+function parsePrizesConfig(config) {
+  const title = typeof config?.title === "string" ? config.title.trim() : "";
+  const subtitle = config?.subtitle;
+  const items = config?.items;
+  const mainIndex = config?.main_index;
+  if (
+    !title || (subtitle !== undefined && typeof subtitle !== "string") ||
+    !Array.isArray(items) ||
+    !Number.isInteger(mainIndex) || mainIndex < 0 || mainIndex >= items.length
+  ) return null;
+
+  const prizes = [];
+  for (const item of items) {
+    const description = typeof item?.description === "string" ? item.description.trim() : "";
+    if (!description) return null;
+    prizes.push({ description });
+  }
+  return {
+    title,
+    ...(subtitle === undefined ? {} : { subtitle: subtitle.trim() }),
+    items: prizes,
+    main_index: mainIndex,
+  };
+}
+
 function getOffer(campaign, amount) {
   if (!Number.isSafeInteger(amount) || amount < 1) return null;
   if (amount === 1) return { quantity: 1, totalPrice: campaign.unit_price };
@@ -231,6 +256,7 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
             await mailService.sendPurchaseEmail({
               to: order.email,
               numbers: order.tickets.filter((t) => t.active).map((t) => t.number),
+              prizesConfig: order.prizesConfig,
               orderId,
               amount,
             });
@@ -289,6 +315,7 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     const fromDate = new Date(fromDateRaw);
     const toDate = new Date(toDateRaw);
     const pricing = parsePricing(req.body);
+    const prizesConfig = parsePrizesConfig(req.body?.prizes_config);
     if (
       !/^[a-z0-9_-]+$/.test(code) ||
       !name ||
@@ -302,10 +329,14 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
       return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN" });
     }
 
+    if (!prizesConfig) {
+      return res.status(400).json({ ok: false, error: "INVALID_PRIZES_CONFIG" });
+    }
+
     const client = await db.connect();
     try {
       await client.query("BEGIN");
-      const campaign = await campaignRepository.create({ code, name, fromDate, toDate, ...pricing }, client);
+      const campaign = await campaignRepository.create({ code, name, fromDate, toDate, ...pricing, prizesConfig }, client);
       await client.query("COMMIT");
       return res.status(201).json({ ok: true, campaign });
     } catch (err) {
@@ -326,6 +357,7 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     const fromDate = new Date(fromDateRaw);
     const toDate = new Date(toDateRaw);
     const pricing = parsePricing(req.body);
+    const prizesConfig = parsePrizesConfig(req.body?.prizes_config);
 
     if (
       !/^[a-z0-9_-]+$/.test(code) ||
@@ -340,10 +372,14 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
       return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN" });
     }
 
+    if (req.body?.prizes_config !== undefined && !prizesConfig) {
+      return res.status(400).json({ ok: false, error: "INVALID_PRIZES_CONFIG" });
+    }
+
     const client = await db.connect();
     try {
       await client.query("BEGIN");
-      const campaign = await campaignRepository.update(code, { name, fromDate, toDate, ...pricing }, client);
+      const campaign = await campaignRepository.update(code, { name, fromDate, toDate, ...pricing, prizesConfig }, client);
       if (!campaign) {
         await client.query("ROLLBACK");
         return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
@@ -519,14 +555,31 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.get("/config", async (req, res) => {
     try {
-      const campaign = await campaignRepository.getActiveForSales();
+      const active = await campaignRepository.getActive();
+      const { sales_enabled, prizes_config, ...campaign } = active ?? {};
       res.json({
-        ticketsEnabled: Boolean(campaign),
-        campaign: campaign ?? null,
+        ticketsEnabled: Boolean(sales_enabled),
+        campaign: sales_enabled ? campaign : null,
+        prizes_config: prizes_config ?? null,
       });
     } catch (err) {
       req.log.error({ err }, "[CONFIG] CAMPAIGN_LOOKUP_ERROR");
       res.status(500).json({ error: "No se pudo consultar la campaña activa" });
+    }
+  });
+
+  app.get("/orders/:orderId/prizes", async (req, res) => {
+    const { orderId } = req.params;
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(orderId)) {
+      return res.sendStatus(404);
+    }
+    try {
+      const prizesConfig = await campaignRepository.getPrizesByOrderId(orderId);
+      if (!prizesConfig) return res.sendStatus(404);
+      return res.json({ prizes_config: prizesConfig });
+    } catch (err) {
+      req.log.error({ err }, "[ORDER_PRIZES] CAMPAIGN_LOOKUP_ERROR");
+      return res.status(500).json({ error: "No se pudieron consultar los premios" });
     }
   });
 

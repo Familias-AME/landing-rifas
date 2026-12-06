@@ -1,5 +1,7 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { fetchJson } from "../utils/api";
+import { CampaignPrizesEditor } from "./CampaignPrizesEditor";
+import { DEFAULT_PRIZES_SUBTITLE } from "./PrizesSection";
 
 const ARGENTINA_UTC_OFFSET_HOURS = 3;
 
@@ -30,6 +32,14 @@ export function CreateCampaignPanel({ token, campaign, onCreated, onCancel }) {
       totalPrice: promotion.total_price,
     })),
   });
+  const savedPrizes = campaign?.prizes_config;
+  const [prizesTitle, setPrizesTitle] = useState(savedPrizes?.title ?? "Premios");
+  const [prizesSubtitle, setPrizesSubtitle] = useState(savedPrizes?.subtitle ?? DEFAULT_PRIZES_SUBTITLE);
+  const [prizes, setPrizes] = useState(() =>
+    (savedPrizes?.items ?? []).map(({ description }, id) => ({ id, description }))
+  );
+  const nextPrizeId = useRef(prizes.length);
+  const [mainPrizeId, setMainPrizeId] = useState(savedPrizes?.main_index ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -44,6 +54,24 @@ export function CreateCampaignPanel({ token, campaign, onCreated, onCancel }) {
         promotionIndex === index ? { ...promotion, [field]: value } : promotion
       ),
     }));
+  }
+
+  function addPrize() {
+    const id = nextPrizeId.current++;
+    setPrizes([...prizes, { id, description: "" }]);
+    if (prizes.length === 0) setMainPrizeId(id);
+  }
+
+  function removePrize(id) {
+    setPrizes(prizes.filter((prize) => prize.id !== id));
+    if (mainPrizeId === id) setMainPrizeId(null);
+  }
+
+  function movePrize(index, destination) {
+    const reordered = [...prizes];
+    const [prize] = reordered.splice(index, 1);
+    reordered.splice(destination, 0, prize);
+    setPrizes(reordered);
   }
 
   async function submit(event) {
@@ -80,6 +108,18 @@ export function CreateCampaignPanel({ token, campaign, onCreated, onCancel }) {
       return;
     }
 
+    const title = prizesTitle.trim();
+    const items = prizes.map(({ description }) => ({ description: description.trim() }));
+    const mainIndex = prizes.findIndex(({ id }) => id === mainPrizeId);
+    if (!title || !items.length || items.some(({ description }) => !description)) {
+      setError("Ingresá el título de la sección y la descripción de cada premio. Agregá al menos un premio.");
+      return;
+    }
+    if (mainIndex === -1) {
+      setError("Seleccioná el premio principal.");
+      return;
+    }
+
     setSaving(true);
     try {
       const data = await fetchJson(editing ? `/admin/campaigns/${encodeURIComponent(campaign.code)}` : "/admin/campaigns", token, {
@@ -92,6 +132,7 @@ export function CreateCampaignPanel({ token, campaign, onCreated, onCancel }) {
           to_date: toDate,
           unit_price: unitPrice,
           promotions,
+          prizes_config: { title, subtitle: prizesSubtitle.trim(), items, main_index: mainIndex },
         }),
       });
       onCreated(data.campaign);
@@ -141,7 +182,22 @@ export function CreateCampaignPanel({ token, campaign, onCreated, onCancel }) {
           <button type="button" onClick={() => setForm((current) => ({ ...current, promotions: current.promotions.filter((_, promotionIndex) => promotionIndex !== index) }))} class="rounded-xl border border-fame-danger/30 px-3 text-sm font-bold text-fame-danger">Quitar</button>
         </div>)}
       </div>
-      {error && <p class="text-sm text-fame-danger sm:col-span-2">{error}</p>}
+      <CampaignPrizesEditor
+        title={prizesTitle}
+        subtitle={prizesSubtitle}
+        prizes={prizes}
+        mainPrizeId={mainPrizeId}
+        onTitleChange={setPrizesTitle}
+        onSubtitleChange={setPrizesSubtitle}
+        onDescriptionChange={(id, description) => setPrizes((current) =>
+          current.map((prize) => prize.id === id ? { ...prize, description } : prize)
+        )}
+        onMainChange={setMainPrizeId}
+        onMove={movePrize}
+        onRemove={removePrize}
+        onAdd={addPrize}
+      />
+      {error && <p role="alert" class="text-sm text-fame-danger sm:col-span-2">{error}</p>}
       <div class="flex justify-end gap-3 sm:col-span-2">
         <button type="button" onClick={onCancel} disabled={saving} class="rounded-xl border border-fame-black/20 px-4 py-2 text-sm font-bold disabled:opacity-50">Cancelar</button>
         <button disabled={saving} class="rounded-xl bg-fame-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? (editing ? "Guardando…" : "Creando…") : (editing ? "Guardar cambios" : "Crear campaña")}</button>

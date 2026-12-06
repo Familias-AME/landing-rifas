@@ -105,7 +105,12 @@ export function createMailService({ mode = "file" } = {}) {
     return transporterPromise;
   }
 
-  function renderTemplate({ numbers, orderId, amount }) {
+  function escapeHtml(value) {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return value.replace(/[&<>"']/g, (character) => entities[character]);
+  }
+
+  function renderTemplate({ numbers, orderId, amount, prizesConfig }) {
     const orgName = "FAME Argentina";
     const currency = "$";
     const numbersList = (numbers || []).join(" - ");
@@ -113,13 +118,10 @@ export function createMailService({ mode = "file" } = {}) {
     const drawInfo =
       "El sorteo se realizará el 6 de enero de 2026 por Lotería Nacional Nocturna.";
 
-    const prizesRaw =
-      '1º Premio: 1 Orden de compra por un Televisor 50"|2º Premio: 1 Orden de compra por una Tablet|3º Premio: 1 Olla Essen|4º Premio: 1 combo de juguetes|5º Premio: 1 Caja de productos Havanna|6º Premio: 1 Combo de reposera y bolso térmico';
-
-    const prizes = prizesRaw
-      .split("|")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const prizes = (prizesConfig?.items ?? []).map(({ description }, index) => {
+      const principal = index === prizesConfig.main_index ? " ⭐ Premio principal" : "";
+      return `${index + 1}º Premio: ${description}${principal}`;
+    });
 
     const infoHtml =
       `<div style="margin:16px 0 8px">
@@ -180,7 +182,7 @@ export function createMailService({ mode = "file" } = {}) {
       `Monto: ${currency}${amount}\n` +
       `Tus números asignados son: ${numbersList}\n\n` +
       `${drawInfo}\n\n` +
-      `Premios:\n- ${prizes.join("\n- ")}`;
+      (prizes.length ? `${prizesConfig.title}:\n- ${prizes.join("\n- ")}` : "");
 
     const html = `
       <div style="font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;line-height:1.6;color:#111;padding:8px 0">
@@ -192,10 +194,10 @@ export function createMailService({ mode = "file" } = {}) {
         <p style="font-size:28px;font-weight:800">${numbersList}</p>
         <p>${drawInfo}</p>
 
-        <h3 style="font-size:20px;margin:16px 0 8px;font-weight:700">Premios</h3>
+        ${prizes.length ? `<h3 style="font-size:20px;margin:16px 0 8px;font-weight:700">${escapeHtml(prizesConfig.title)}</h3>
         <ul style="margin:8px 0 16px; padding-left:20px; list-style:none">
-          ${prizes.map((p) => `<li style="margin:8px 0; padding-left:20px; position:relative">✨ <strong>${p}</strong></li>`).join("")}
-        </ul>
+          ${prizes.map((p) => `<li style="margin:8px 0; padding-left:20px; position:relative">✨ <strong>${escapeHtml(p)}</strong></li>`).join("")}
+        </ul>` : ""}
 
         ${infoHtml}
       </div>
@@ -225,7 +227,7 @@ export function createMailService({ mode = "file" } = {}) {
   }
 
   return {
-    async sendPurchaseEmail({ to, numbers, orderId, amount }) {
+    async sendPurchaseEmail({ to, numbers, orderId, amount, prizesConfig }) {
       if (!to || mode === "test") return;
 
       const startedAt = Date.now();
@@ -241,7 +243,7 @@ export function createMailService({ mode = "file" } = {}) {
         "BONO NACIONAL Familias AME Argentina <bono@fameargentina.org.ar>";
       const bcc = process.env.ADMIN_EMAIL || undefined;
 
-      const { subject, text, html } = renderTemplate({ numbers, orderId, amount });
+      const { subject, text, html } = renderTemplate({ numbers, orderId, amount, prizesConfig });
 
       mlog.info({ from, bcc, subject }, "[MAIL] sendPurchaseEmail start");
 

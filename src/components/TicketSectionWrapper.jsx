@@ -1,16 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
 import { TicketSection } from "./TicketSection";
 
-export function TicketSectionWrapper() {
-  const [config, setConfig] = useState(null);
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_BASE}/config`)
-      .then(r => r.json())
-      .then(setConfig)
-      .catch(() => setConfig({ ticketsEnabled: false }));
-  }, []);
-
+export function TicketSectionWrapper({ config }) {
   if (config === null) return null;
   if (!config.ticketsEnabled || !config.campaign) {
     return (
