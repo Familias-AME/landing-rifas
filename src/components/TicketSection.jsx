@@ -38,7 +38,7 @@ function Spinner() {
 
 export function TicketSection({ campaign }) {
   const [email, setEmail] = useState('');
-  const [amount, setAmount] = useState(null);
+  const [chosenAmount, setAmount] = useState(null);
   const [emailTouched, setEmailTouched] = useState(false);
 
   // ✅ nuevo
@@ -63,6 +63,9 @@ export function TicketSection({ campaign }) {
       isPromotion: true,
     })),
   ], [campaign]);
+
+  const singleOffer = offers.length === 1;
+  const amount = singleOffer ? offers[0].quantity : chosenAmount;
 
   const selected = useMemo(() => {
     if (!amount) return null;
@@ -127,19 +130,21 @@ export function TicketSection({ campaign }) {
     <section className="w-full bg-fame-green/10 px-4 py-10">
       <div className="mx-auto w-full max-w-lg rounded-2xl bg-white p-6 shadow-sm ring-1 ring-fame-black/10">
         <h3 className="text-center text-lg font-semibold text-fame-black">
-          Elegí tu cantidad de números
+          {singleOffer ? "Comprá tu rifa" : "Elegí tu cantidad de números"}
         </h3>
         <p className="mt-1 text-center text-sm text-fame-black/70">
-          Seleccioná una opción y dejá tu email para enviarte la confirmación.
+          {singleOffer
+            ? "Dejá tu email para enviarte la confirmación."
+            : "Seleccioná una opción y dejá tu email para enviarte la confirmación."}
         </p>
 
         {/* Amounts */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+        {!singleOffer && <div className="mt-6 flex flex-wrap gap-3">
           {offers.map((offer) => {
             const savings = offer.quantity * Number(campaign.unit_price) - offer.totalPrice;
 
             return (
-              <label key={offer.quantity} className="block cursor-pointer">
+              <label key={offer.quantity} className="block min-w-0 grow cursor-pointer basis-[calc((100%-0.75rem)/2)] sm:basis-[calc((100%-1.5rem)/3)] md:basis-[calc((100%-3rem)/5)]">
                 <input
                   type="radio"
                   name="amount"
@@ -175,11 +180,19 @@ export function TicketSection({ campaign }) {
               </label>
             );
           })}
-        </div>
+        </div>}
 
         {/* Resumen seleccionado */}
         <div className="mt-5 rounded-xl bg-fame-green/10 p-4 ring-1 ring-fame-black/10">
-          {selected ? (
+          {singleOffer ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 text-fame-black">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <TicketIcon className="h-5 w-5 text-fame-primary" aria-hidden="true" />
+                1 rifa
+              </span>
+              <span className="text-lg font-bold">{formatARS(offers[0].totalPrice)}</span>
+            </div>
+          ) : selected ? (
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-fame-black">
