@@ -8,11 +8,24 @@ import { createOrderService } from "../../server/services/orderService.js";
 
 const db = getDb();
 
+function campaignRepositoryForTest() {
+  return {
+    getActiveForSales: async () => ({
+      id: globalThis.campaignId,
+      unit_price: 5000,
+      promotions: [
+        { quantity: 3, total_price: 12000 },
+        { quantity: 5, total_price: 19000 },
+      ],
+    }),
+  };
+}
+
 beforeAll(async () => {
   const { rows } = await db.query(
-    `INSERT INTO campaigns (year, code, name, slug, status)
-     VALUES (2099, 'test', 'Test campaign', '2099-test', 'active')
-     ON CONFLICT (slug) DO UPDATE SET status = 'active'
+    `INSERT INTO campaigns (code, name, status)
+     VALUES ('test', 'Test campaign', 'active')
+     ON CONFLICT (code) DO UPDATE SET status = 'active'
      RETURNING id`
   );
   globalThis.campaignId = rows[0].id;
@@ -34,7 +47,10 @@ test("POST /create-preference reserva tickets y devuelve init_point", async () =
   const orderService = createOrderService(db, orderRepo, reservationRepo, { campaignId: globalThis.campaignId });
 
   const mercadoPagoService = {
-    createPreference: async () => ({ init_point: "https://mp/init_point_fake" }),
+    createPreference: async (payload) => {
+      expect(payload.totalPrice).toBe(12000);
+      return { init_point: "https://mp/init_point_fake" };
+    },
     getPaymentById: async () => null,
   };
   
@@ -42,7 +58,7 @@ test("POST /create-preference reserva tickets y devuelve init_point", async () =
     sendPurchaseEmail: async () => {}, // mock
   };
 
-  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {} });
+  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {}, campaignRepository: campaignRepositoryForTest() });
 
   const res = await request(app)
     .post("/create-preference")
@@ -50,6 +66,28 @@ test("POST /create-preference reserva tickets y devuelve init_point", async () =
 
   expect(res.statusCode).toBe(200);
   expect(res.body.init_point).toContain("https://mp/init_point_fake");
+});
+
+test("POST /create-preference rechaza cantidades fuera de las opciones configuradas", async () => {
+  const orderService = {
+    createPreferenceFlow: async () => {
+      throw new Error("No debe reservar tickets para una cantidad inválida");
+    },
+  };
+  const app = createApp({
+    orderService,
+    mercadoPagoService: {},
+    mailService: {},
+    ticketService: {},
+    campaignRepository: campaignRepositoryForTest(),
+  });
+
+  const res = await request(app)
+    .post("/create-preference")
+    .send({ amount: 2, email: "test@fame.com" });
+
+  expect(res.statusCode).toBe(400);
+  expect(res.body.error).toBe("La cantidad seleccionada no está disponible");
 });
 
 
@@ -67,7 +105,7 @@ test("concurrencia: 2 reservas simultáneas no comparten tickets", async () => {
 		sendPurchaseEmail: async () => {}, // mock
 	};
 
-  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {} });
+  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {}, campaignRepository: campaignRepositoryForTest() });
 
   const [r1, r2] = await Promise.all([
     request(app).post("/create-preference").send({ amount: 5, email: "a@testA.com" }),
@@ -111,7 +149,7 @@ test("webhook approved marca PAID y tickets quedan activos", async () => {
 		sendPurchaseEmail: async () => {}, // mock
 	};
 
-  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {} });
+  const app = createApp({ orderService, mercadoPagoService, mailService, ticketService: {}, campaignRepository: campaignRepositoryForTest() });
 
   const res = await request(app)
     .post("/webhook")

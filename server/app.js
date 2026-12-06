@@ -1,11 +1,9 @@
 import express from "express";
 import cors from "cors";
-import { createExpirationDate, getTicketPrice } from "./utils.js";
+import { createExpirationDate } from "./utils.js";
 import { logger } from "./utils/logger.js"
 import { requireAuth, requireRole } from "./middlewares/auth.js";
 import * as XLSX from "xlsx";
-
-const CUTOFF_MS = Date.UTC(2026, 0, 6, 23, 30, 0);
 
 const ALLOWED_ORIGINS = [
   "https://bono2026.fameargentina.org.ar",
@@ -23,6 +21,34 @@ function corsMiddleware() {
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   });
+}
+
+function parsePricing(body) {
+  const unitPrice = Number(body?.unit_price);
+  const sourcePromotions = body?.promotions ?? [];
+  if (!Number.isSafeInteger(unitPrice) || unitPrice <= 0 || !Array.isArray(sourcePromotions)) return null;
+
+  const quantities = new Set();
+  const promotions = [];
+  for (const promotion of sourcePromotions) {
+    const quantity = Number(promotion?.quantity);
+    const totalPrice = Number(promotion?.total_price);
+    if (
+      !Number.isSafeInteger(quantity) || quantity <= 1 ||
+      !Number.isSafeInteger(totalPrice) || totalPrice <= 0 ||
+      totalPrice >= quantity * unitPrice || quantities.has(quantity)
+    ) return null;
+    quantities.add(quantity);
+    promotions.push({ quantity, totalPrice });
+  }
+  return { unitPrice, promotions };
+}
+
+function getOffer(campaign, amount) {
+  if (!Number.isSafeInteger(amount) || amount < 1) return null;
+  if (amount === 1) return { quantity: 1, totalPrice: campaign.unit_price };
+  const promotion = campaign.promotions.find((item) => item.quantity === amount);
+  return promotion ? { quantity: promotion.quantity, totalPrice: promotion.total_price } : null;
 }
 
 // middleware: agrega reqId + logger por request
@@ -78,6 +104,14 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     const ticketsAmount = Number(amount);
 
     try {
+      const campaign = await campaignRepository.getActiveForSales();
+      if (!campaign) {
+        return res.status(409).json({ error: "La venta de esta campaña no está disponible" });
+      }
+      const offer = getOffer(campaign, ticketsAmount);
+      if (!offer) {
+        return res.status(400).json({ error: "La cantidad seleccionada no está disponible" });
+      }
       const expiresAt = createExpirationDate(
         Number(process.env.EXPIRE_PREFERENCE_MIN || 60)
       );
@@ -85,7 +119,8 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
       const result = await orderService.createPreferenceFlow(
         ticketsAmount,
         email,
-        expiresAt
+        expiresAt,
+        { campaignId: campaign.id }
       );
 
       if (!result.ok && result.error === "INSUFFICIENT_STOCK") {
@@ -96,6 +131,10 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
         return res.status(409).json({ error: "No hay suficientes rifas disponibles" });
       }
 
+      if (!result.ok && result.error === "CAMPAIGN_NOT_AVAILABLE") {
+        return res.status(409).json({ error: "La venta de esta campaña no está disponible" });
+      }
+
       const { orderId, numbers } = result;
 
       req.log.info(
@@ -104,13 +143,10 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
       );
 
       try {
-        const unitPrice = getTicketPrice(ticketsAmount);
-        const totalPrice = unitPrice * ticketsAmount;
-
         const mpPref = await mercadoPagoService.createPreference({
           orderId,
           ticketsAmount,
-          totalPrice,
+          totalPrice: offer.totalPrice,
           expirationDateTo: expiresAt,
         });
 
@@ -140,6 +176,9 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
         return res.status(500).send("Error");
       }
     } catch (err) {
+      if (err.code === "CAMPAIGN_NOT_AVAILABLE") {
+        return res.status(409).json({ error: "La venta de esta campaña no está disponible" });
+      }
       req.log.error(
         { err, durationMs: Date.now() - startedAt },
         "[PREFERENCE] generic error when creating"
@@ -244,22 +283,76 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.post("/admin/campaigns", requireAuth, requireRole("admin"), async (req, res) => {
     const code = String(req.body?.code ?? "").trim().toLowerCase();
-    const year = Number(req.body?.year);
     const name = String(req.body?.name ?? "").trim();
-    if (!/^[a-z0-9_-]+$/.test(code) || !Number.isInteger(year) || !name) {
+    const fromDateRaw = req.body?.from_date;
+    const toDateRaw = req.body?.to_date;
+    const fromDate = new Date(fromDateRaw);
+    const toDate = new Date(toDateRaw);
+    const pricing = parsePricing(req.body);
+    if (
+      !/^[a-z0-9_-]+$/.test(code) ||
+      !name ||
+      typeof fromDateRaw !== "string" || !fromDateRaw.endsWith("Z") ||
+      typeof toDateRaw !== "string" || !toDateRaw.endsWith("Z") ||
+      Number.isNaN(fromDate.getTime()) ||
+      Number.isNaN(toDate.getTime()) ||
+      fromDate >= toDate ||
+      !pricing
+    ) {
       return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN" });
     }
 
     const client = await db.connect();
     try {
       await client.query("BEGIN");
-      const campaign = await campaignRepository.create({ code, year, name }, client);
+      const campaign = await campaignRepository.create({ code, name, fromDate, toDate, ...pricing }, client);
       await client.query("COMMIT");
       return res.status(201).json({ ok: true, campaign });
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.code === "23505") return res.status(409).json({ ok: false, error: "CAMPAIGN_CODE_EXISTS" });
       req.log.error({ err }, "[ADMIN] CAMPAIGN_CREATE_ERROR");
+      return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
+    } finally {
+      client.release();
+    }
+  });
+
+  app.put("/admin/campaigns/:code", requireAuth, requireRole("admin"), async (req, res) => {
+    const code = String(req.params.code ?? "").trim().toLowerCase();
+    const name = String(req.body?.name ?? "").trim();
+    const fromDateRaw = req.body?.from_date;
+    const toDateRaw = req.body?.to_date;
+    const fromDate = new Date(fromDateRaw);
+    const toDate = new Date(toDateRaw);
+    const pricing = parsePricing(req.body);
+
+    if (
+      !/^[a-z0-9_-]+$/.test(code) ||
+      !name ||
+      typeof fromDateRaw !== "string" || !fromDateRaw.endsWith("Z") ||
+      typeof toDateRaw !== "string" || !toDateRaw.endsWith("Z") ||
+      Number.isNaN(fromDate.getTime()) ||
+      Number.isNaN(toDate.getTime()) ||
+      fromDate >= toDate ||
+      !pricing
+    ) {
+      return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN" });
+    }
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const campaign = await campaignRepository.update(code, { name, fromDate, toDate, ...pricing }, client);
+      if (!campaign) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      }
+      await client.query("COMMIT");
+      return res.json({ ok: true, campaign });
+    } catch (err) {
+      await client.query("ROLLBACK");
+      req.log.error({ err }, "[ADMIN] CAMPAIGN_UPDATE_ERROR");
       return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
     } finally {
       client.release();
@@ -274,6 +367,10 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
       if (!campaign) {
         await client.query("ROLLBACK");
         return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      }
+      if (campaign.error === "CAMPAIGN_PRICE_NOT_CONFIGURED") {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ ok: false, error: "CAMPAIGN_PRICE_NOT_CONFIGURED" });
       }
       await client.query("COMMIT");
       return res.json({ ok: true, campaign });
@@ -420,12 +517,17 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     return res.json({ token: result.token, user: result.user });
   });
 
-  app.get("/config", (req, res) => {
-    const now = Date.now();
-    res.json({
-      ticketsEnabled: now < CUTOFF_MS,
-      cutoffUtc: "2026-01-06T23:00:00Z",
-    });
+  app.get("/config", async (req, res) => {
+    try {
+      const campaign = await campaignRepository.getActiveForSales();
+      res.json({
+        ticketsEnabled: Boolean(campaign),
+        campaign: campaign ?? null,
+      });
+    } catch (err) {
+      req.log.error({ err }, "[CONFIG] CAMPAIGN_LOOKUP_ERROR");
+      res.status(500).json({ error: "No se pudo consultar la campaña activa" });
+    }
   });
 
   return app;

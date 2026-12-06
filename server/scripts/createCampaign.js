@@ -4,12 +4,14 @@ import pkg from "pg";
 dotenv.config({ path: process.env.NODE_ENV === "prod" ? ".env" : ".env.local" });
 
 const { Pool } = pkg;
-const [yearArg, code, ...nameParts] = process.argv.slice(2);
-const year = Number(yearArg);
+const [code, fromDateArg, toDateArg, unitPriceArg, ...nameParts] = process.argv.slice(2);
 const name = nameParts.join(" ").trim();
+const fromDate = new Date(fromDateArg);
+const toDate = new Date(toDateArg);
+const unitPrice = Number(unitPriceArg);
 
-if (!Number.isInteger(year) || !code || !name) {
-  throw new Error("Usage: npm run campaign:create -- <year> <code> <name>");
+if (!code || !name || Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime()) || fromDate >= toDate || !Number.isSafeInteger(unitPrice) || unitPrice <= 0) {
+  throw new Error("Usage: npm run campaign:create -- <code> <from-date-utc> <to-date-utc> <unit-price> <name>");
 }
 
 const normalizedCode = code.toLowerCase().trim();
@@ -20,11 +22,11 @@ if (!/^[a-z0-9_-]+$/.test(normalizedCode)) {
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 try {
   const { rows } = await pool.query(
-    `INSERT INTO campaigns (year, code, name, status)
-     VALUES ($1, $2, $3, 'draft')
-     ON CONFLICT (code) DO UPDATE SET year = EXCLUDED.year, name = EXCLUDED.name
-     RETURNING id, year, code, name, status`,
-    [year, normalizedCode, name]
+    `INSERT INTO campaigns (code, name, from_date, to_date, unit_price, status)
+     VALUES ($1, $2, $3, $4, $5, 'draft')
+     ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, from_date = EXCLUDED.from_date, to_date = EXCLUDED.to_date, unit_price = EXCLUDED.unit_price
+     RETURNING id, code, name, status, from_date, to_date, unit_price`,
+    [normalizedCode, name, fromDate, toDate, unitPrice]
   );
   const campaign = rows[0];
   await pool.query(

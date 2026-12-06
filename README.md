@@ -58,7 +58,7 @@ El esquema se gestiona con migraciones; iniciar el servidor no crea ni modifica 
 ```bash
 npm run db:migrate
 npm run db:seed-users
-npm run campaign:create -- 2026 navidad "Rifa Navidad 2026"
+npm run campaign:create -- navidad 2026-12-01T03:00:00Z 2026-12-31T02:59:00Z "Rifa Navidad 2026"
 npm run campaign:activate -- navidad_2026
 ```
 

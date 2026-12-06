@@ -1,9 +1,13 @@
 import { v4 as uuidv4 } from "uuid";
 
 export function createOrderService(db, orderRepo, reservationRepo, { campaignId, getCampaignId } = {}) {
-  async function requireCampaignId() {
-    const resolvedCampaignId = campaignId ?? await getCampaignId?.();
-    if (!resolvedCampaignId) throw new Error("No active campaign found");
+  async function requireCampaignId(preferredCampaignId) {
+    const resolvedCampaignId = preferredCampaignId ?? campaignId ?? await getCampaignId?.();
+    if (!resolvedCampaignId) {
+      const error = new Error("No active campaign available for sales");
+      error.code = "CAMPAIGN_NOT_AVAILABLE";
+      throw error;
+    }
     return resolvedCampaignId;
   }
 
@@ -72,14 +76,14 @@ export function createOrderService(db, orderRepo, reservationRepo, { campaignId,
   }
 
   return {
-    async createPreferenceFlow(ticketsAmount, email, expiresAt) {
+    async createPreferenceFlow(ticketsAmount, email, expiresAt, { campaignId: requestedCampaignId } = {}) {
       const orderId = uuidv4();
       const client = await db.connect();
 
       try {
         await client.query("BEGIN");
 
-        const currentCampaignId = await requireCampaignId();
+        const currentCampaignId = await requireCampaignId(requestedCampaignId);
         await orderRepo.createOrder({ id: orderId, campaignId: currentCampaignId, email, expiresAt }, client);
 
         const { ok, numbers }  = await reservationRepo.reserveRandomTickets(

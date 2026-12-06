@@ -35,11 +35,12 @@ log.info(
 const db = getDb();
 const campaignRepository = createCampaignRepository(db);
 const getActiveCampaignId = async () => (await campaignRepository.getActive())?.id;
+const getSalesCampaignId = async () => (await campaignRepository.getActiveForSales())?.id;
 
 // Repos & Services
 const reservationRepository = createReservationRepository(db);
 const orderRepository = createOrderRepository(db);
-const orderService = createOrderService(db, orderRepository, reservationRepository, { getCampaignId: getActiveCampaignId });
+const orderService = createOrderService(db, orderRepository, reservationRepository, { getCampaignId: getSalesCampaignId });
 const userRepository = createUserRepository(db);
 const authService = createAuthService({ userRepository });
 const ticketService = createTicketService(reservationRepository, { getCampaignId: getActiveCampaignId });

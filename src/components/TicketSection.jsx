@@ -3,18 +3,6 @@ import { TicketIcon } from '@heroicons/react/24/outline';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
-const TIERS = [
-  { min: 20, price: 3000 },
-  { min: 10, price: 3500 },
-  { min: 5,  price: 4000 },
-  { min: 3,  price: 4500 },
-  { min: 1,  price: 5000 },
-];
-
-function getTier(amount) {
-  return TIERS.find(t => amount >= t.min) ?? TIERS[TIERS.length - 1];
-}
-
 function formatARS(n) {
   return new Intl.NumberFormat('es-AR', {
     style: 'currency',
@@ -48,8 +36,7 @@ function Spinner() {
   );
 }
 
-export function TicketSection() {
-  const defaultAmount = [1, 3, 5, 10, 20];
+export function TicketSection({ campaign }) {
   const [email, setEmail] = useState('');
   const [amount, setAmount] = useState(null);
   const [emailTouched, setEmailTouched] = useState(false);
@@ -68,11 +55,21 @@ export function TicketSection() {
 
   const isEmailValid = EMAIL_RE.test(email);
 
+  const offers = useMemo(() => [
+    { quantity: 1, totalPrice: Number(campaign.unit_price), isPromotion: false },
+    ...(campaign.promotions ?? []).map((promotion) => ({
+      quantity: Number(promotion.quantity),
+      totalPrice: Number(promotion.total_price),
+      isPromotion: true,
+    })),
+  ], [campaign]);
+
   const selected = useMemo(() => {
     if (!amount) return null;
-    const { price: unit } = getTier(amount);
-    return { unit, total: unit * amount };
-  }, [amount]);
+    const offer = offers.find((item) => item.quantity === amount);
+    if (!offer) return null;
+    return { ...offer, unit: offer.totalPrice / amount };
+  }, [amount, offers]);
 
   const API_BASE = import.meta.env.VITE_API_BASE;
 
@@ -138,18 +135,19 @@ export function TicketSection() {
 
         {/* Amounts */}
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-          {defaultAmount.map((a) => {
-            const { price: unit } = getTier(a);
+          {offers.map((offer) => {
+            const savings = offer.quantity * Number(campaign.unit_price) - offer.totalPrice;
 
             return (
-              <label key={a} className="block cursor-pointer">
+              <label key={offer.quantity} className="block cursor-pointer">
                 <input
                   type="radio"
                   name="amount"
-                  value={a}
-                  onChange={() => setAmount(a)}
+                  value={offer.quantity}
+                  checked={amount === offer.quantity}
+                  onChange={() => setAmount(offer.quantity)}
                   className="peer sr-only"
-                  aria-label={`Seleccionar ${a} números`}
+                  aria-label={`Seleccionar ${offer.quantity} números`}
                   disabled={isLoading} 
                 />
 
@@ -165,13 +163,14 @@ export function TicketSection() {
                   "
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold">{a}</span>
+                    <span className="text-sm font-semibold">{offer.quantity}</span>
                     <TicketIcon className="h-5 w-5 text-fame-primary" />
                   </div>
 
                   <div className="text-[10px] text-fame-black">
-                    {formatARS(unit)} c/u
+                    {offer.isPromotion ? `${formatARS(offer.totalPrice)} total` : `${formatARS(offer.totalPrice)} c/u`}
                   </div>
+                  {offer.isPromotion && <div className="text-[10px] font-medium text-fame-primary">Ahorrás {formatARS(savings)}</div>}
                 </div>
               </label>
             );
@@ -184,7 +183,7 @@ export function TicketSection() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-semibold text-fame-black">
-                  Total a pagar: {formatARS(selected.total)}
+                  Total a pagar: {formatARS(selected.totalPrice)}
                 </div>
                 <div className="mt-1 text-xs text-fame-black/70">
                   {amount} números · {formatARS(selected.unit)} c/u
