@@ -3,7 +3,7 @@ export function Header({ variant = "default" } = {}) {
     return (
       <header className="bg-[#fdf8f2]">
         <h1>
-          <picture className="block">
+          <picture className="block aspect-[1672/941] w-full max-h-[min(40svh,22rem)]">
             <source
               media="(max-width: 767px)"
               srcSet="/assets/Portada-Reyes-2027-Mobile-V2.png"
@@ -16,7 +16,7 @@ export function Header({ variant = "default" } = {}) {
               width="1672"
               height="941"
               fetchPriority="high"
-              className="mx-auto block h-auto max-h-[min(40svh,22rem)] w-auto max-w-full object-contain"
+              className="block h-full w-full object-contain"
             />
           </picture>
         </h1>
