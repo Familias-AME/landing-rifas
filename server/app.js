@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from "./middlewares/auth.js";
 import * as XLSX from "xlsx";
 
 const ALLOWED_ORIGINS = [
+  "https://bono.fameargentina.org.ar",
   "https://bono2026.fameargentina.org.ar",
   "http://localhost:5173",
 ];
