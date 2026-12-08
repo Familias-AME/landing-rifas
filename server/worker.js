@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { logger } from "./utils/logger.js";
 
-import { getDb, initDatabase } from "./db.js";
+import { getDb } from "./db.js";
 import { createReservationRepository } from "./repositories/reservationRepository.js";
 import { createOrderRepository } from "./repositories/orderRepository.js";
 import { createMercadoPagoService } from "./services/mercadopagoService.js";
@@ -66,13 +66,6 @@ log.info(
 const mailMode =
   process.env.NODE_ENV === "prod" ? "sesApi" : process.env.MAIL_MODE || "file";
 const mailService = createMailService({ mode: mailMode });
-
-// DB init (worker normalmente NO resetea)
-try {
-  await initDatabase(db, false);
-} catch (err) {
-  process.exit(1);
-}
 
 const cronService = createCronService({
   db,

@@ -53,7 +53,7 @@ const TicketStateUI = {
   },
 };
 
-export function TicketLookupPanel({ token }) {
+export function TicketLookupPanel({ token, campaignCode }) {
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -83,7 +83,7 @@ export function TicketLookupPanel({ token }) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tickets: parsed.tickets }),
+          body: JSON.stringify({ tickets: parsed.tickets, campaignCode }),
         }
       );
 

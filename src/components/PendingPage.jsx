@@ -1,6 +1,6 @@
 import { Header } from './Header';
 import { Footer } from './Footer';
-import { PrizesSection } from './PrizesSection';
+import { OrderPrizesSection } from './OrderPrizesSection';
 
 export function PendingPage() {
   return (
@@ -52,12 +52,7 @@ export function PendingPage() {
             </p>
           </div>
 
-          {/* Premios */}
-          <div className="mb-14">
-            {/* PrizesSection ya tiene su propio background,
-                si querés que quede más integrado avisame y lo ajustamos */}
-            <PrizesSection variant='plain'/>
-          </div>
+          <OrderPrizesSection />
 
           {/* CTA */}
           <div className="mt-10">

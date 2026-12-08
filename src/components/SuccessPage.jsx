@@ -1,6 +1,6 @@
 import { Header } from './Header';
 import { Footer } from './Footer';
-import { PrizesSection } from './PrizesSection';
+import { OrderPrizesSection } from './OrderPrizesSection';
 
 export function SuccessPage() {
   return (
@@ -52,10 +52,7 @@ export function SuccessPage() {
             </p>
           </div>
 
-          {/* Premios */}
-          <div className="mb-14">
-            <PrizesSection variant="plain" />
-          </div>
+          <OrderPrizesSection />
 
           {/* CTA */}
           <div className="mt-10">

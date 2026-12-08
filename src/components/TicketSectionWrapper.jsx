@@ -1,18 +1,8 @@
-import { useEffect, useState } from "preact/hooks";
 import { TicketSection } from "./TicketSection";
 
-export function TicketSectionWrapper() {
-  const [enabled, setEnabled] = useState(null);
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_BASE}/config`)
-      .then(r => r.json())
-      .then(data => setEnabled(Boolean(data.ticketsEnabled)))
-      .catch(() => setEnabled(true));
-  }, []);
-
-  if (enabled === null) return null;
-  if (!enabled) {
+export function TicketSectionWrapper({ config }) {
+  if (config === null) return null;
+  if (!config.ticketsEnabled || !config.campaign) {
     return (
       <div className="	w-full bg-fame-green/10">
         <div className="
@@ -36,5 +26,5 @@ export function TicketSectionWrapper() {
     );
   }
 
-  return <TicketSection />;
+  return <TicketSection campaign={config.campaign} />;
 }
