@@ -54,7 +54,7 @@ export function ErrorPage() {
               </a>
 
               <a
-                href={`mailto:${contactEmail}?subject=${encodeURIComponent("Ayuda con pago - Bono FAME 2026")}`}
+                href={`mailto:${contactEmail}?subject=${encodeURIComponent("Ayuda con pago - Bono FAME 2027")}`}
                 className="inline-flex items-center justify-center rounded-xl bg-fame-accent/25 px-6 py-3 text-sm font-semibold text-fame-black ring-1 ring-fame-accent/30 transition hover:bg-fame-accent/35"
               >
                 Escribir a soporte

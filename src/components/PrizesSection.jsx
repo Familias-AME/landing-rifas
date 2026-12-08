@@ -5,7 +5,7 @@ export function PrizesSection({ config, variant = "default" }) {
 
   const subtitle = config.subtitle ?? DEFAULT_PRIZES_SUBTITLE;
   const sectionBg = variant === "plain" ? "bg-transparent" : "bg-fame-green/10";
-  
+
   return (
     <section className={`${sectionBg} px-5 py-14 text-center`}>
       <h2 className={`${subtitle ? "mb-3" : "mb-10"} text-3xl font-extrabold text-fame-black`}>

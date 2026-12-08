@@ -43,7 +43,7 @@ export function SuccessPage() {
             <p className="text-base md:text-lg text-fame-black/85">
               El sorteo se realizará el{" "}
               <span className="font-semibold text-fame-primary">
-                6 de enero de 2026
+                6 de enero de 2027
               </span>{" "}
               por{" "}
               <span className="font-semibold text-fame-primary">

@@ -127,7 +127,7 @@ export function AboutSection() {
           <div className="rounded-2xl bg-fame-green/15 p-6 ring-1 ring-fame-black/10">
             <p className="font-extrabold leading-snug text-fame-black">
               El sorteo se realizará el{" "}
-              <span className="text-fame-primary">6 de enero de 2026</span> por{" "}
+              <span className="text-fame-primary">6 de enero de 2027</span> por{" "}
               <span className="text-fame-primary">Lotería Nacional Nocturna</span>.
             </p>
 
