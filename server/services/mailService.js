@@ -105,7 +105,12 @@ export function createMailService({ mode = "file" } = {}) {
     return transporterPromise;
   }
 
-  function renderTemplate({ numbers, orderId, amount }) {
+  function escapeHtml(value) {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return value.replace(/[&<>"']/g, (character) => entities[character]);
+  }
+
+  function renderTemplate({ numbers, orderId, amount, prizesConfig }) {
     const orgName = "FAME Argentina";
     const currency = "$";
     const numbersList = (numbers || []).join(" - ");
@@ -118,28 +123,25 @@ export function createMailService({ mode = "file" } = {}) {
       : "https://bono2026.fameargentina.org.ar";
     const coronaUrl = `${landingOrigin}/assets/corona-para-imprimir.pdf`;
 
-    const prizesRaw =
-      "1º Premio: Orden de compra para Smart TV de 50 pulgadas|2º Premio: Kamado (¡ideal para tus mejores asados!)|3º Premio: Orden de compra para Tablet|4º Premio: Orden de compra para Dron|5º Premio: Orden de compra en ConriBaby";
-
-    const prizes = prizesRaw
-      .split("|")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const prizes = (prizesConfig?.items ?? []).map(({ description }, index) => {
+      const principal = index === prizesConfig.main_index ? " ⭐ Premio principal" : "";
+      return `${index + 1}º Premio: ${description}${principal}`;
+    });
 
     const infoHtml =
       `<div style="margin:16px 0 8px">
         <p style="margin:8px 0"><strong>¿Sabías que 1 de cada 40/50 personas en el mundo es portadora del gen que causa Atrofia Muscular Espinal (AME)?</strong></p>
         <p style="margin:8px 0"><strong>Y que, a nivel mundial, aproximadamente 1 de cada 10.000 bebés nace con AME, una condición que cambia para siempre la vida de una familia. </strong></p>
-        
+
         <p style="margin:16px 0 8px">La Atrofia Muscular Espinal (AME) es una enfermedad genética, degenerativa y hereditaria que afecta a las neuronas motoras, esas que hacen posible que podamos hablar, caminar, respirar y tragar. Cuando estas neuronas se dañan, los músculos se debilitan y aparece la atrofia.</p>
-        
+
         <p style="margin:16px 0 8px">AME no pregunta de dónde venís, quién sos ni cuál es tu situación económica.<br />
         Por eso, <strong>NECESITAMOS TU COLABORACIÓN</strong>.</p>
-        
+
         <p style="margin:16px 0 8px">Gracias a vos, el trabajo de FAME crece todos los días.</p>
-        
+
         <p style="margin:16px 0 8px"><strong>Este BONO nos va a ayudar a:</strong></p>
-        
+
         <ul style="margin:8px 0 16px; padding-left:20px">
           <li style="margin:8px 0">
             <strong>✨ Impulsar y avanzar</strong> una investigación con el Dr. Alfredo Cáceres (IUCBC) sobre regeneración celular. Ya viene dando muy buenos resultados y es clave que sigamos avanzando.<br />
@@ -147,9 +149,9 @@ export function createMailService({ mode = "file" } = {}) {
             Hemos podido obtener células de la piel de un paciente con AME 1 y reprogramarlas. En este momento, en el laboratorio del Dr. Cáceres en Córdoba se está tratando de generar neuronas a partir de ellas. Cuando eso se logre. Se podrá estudiar en profundidad que diferencia esa neurona de una sana y entender mucho mejor a la AME.
           </li>
         </ul>
-        
+
         <p style="margin:16px 0 8px"><strong>Además, desde FAME:</strong></p>
-        
+
         <ul style="margin:8px 0 16px; padding-left:20px">
           <li style="margin:4px 0">✨ Acompañamos y orientamos a las nuevas familias, para que el camino del diagnóstico sea más claro y humano y para que todas las personas con AME accedan a su tratamiento.</li>
           <li style="margin:4px 0">✨ Trabajamos para que la AME se incluya en la pesquisa neonatal a nivel nacional, porque un diagnóstico temprano puede cambiar drásticamente el pronóstico de vida.</li>
@@ -157,19 +159,19 @@ export function createMailService({ mode = "file" } = {}) {
           <li style="margin:4px 0">✨ Traemos especialistas del exterior para seguir elevando el nivel de atención en nuestro país.</li>
           <li style="margin:4px 0">✨ Y muchas acciones más para estar cerca de nuestra comunidad.</li>
         </ul>
-        
+
         <p style="margin:16px 0 8px">Gracias de corazón por estar del otro lado.<br />
         AME no discrimina, y por eso tu ayuda es esencial.</p>
-        
+
         <p style="margin:16px 0 8px; font-weight:bold">Juntos Somos Más.</p>
-        
+
         <div style="margin:24px 0 16px; padding:16px; background-color:#f0f9ff; border-left:4px solid #3b82f6; border-radius:4px">
           <p style="margin:8px 0; font-size:16px; line-height:1.6; color:#1e40af">
             Porque cada gesto suma y cada historia abraza,<br />
             con la compra del Bono de Reyes de Familias AME Argentina queremos regalarte una corona para imprimir, recortar y armar en familia. ¡Ponétela y grabate o sacate una foto para FAME!
           </p>
           <p style="margin:12px 0 8px">
-            <a href="${coronaUrl}" 
+            <a href="${coronaUrl}"
                style="display:inline-block; background-color:#3b82f6; color:#ffffff; padding:12px 24px; text-decoration:none; border-radius:6px; font-weight:bold; font-size:16px">
               👑 Descargar Corona para imprimir
             </a>
@@ -185,7 +187,7 @@ export function createMailService({ mode = "file" } = {}) {
       `Monto: ${currency}${amount}\n` +
       `Tus números asignados son: ${numbersList}\n\n` +
       `${drawInfo}\n\n` +
-      `Premios:\n- ${prizes.join("\n- ")}`;
+      (prizes.length ? `${prizesConfig.title}:\n- ${prizes.join("\n- ")}` : "");
 
     const html = `
       <div style="font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;line-height:1.6;color:#111;padding:8px 0">
@@ -197,10 +199,10 @@ export function createMailService({ mode = "file" } = {}) {
         <p style="font-size:28px;font-weight:800">${numbersList}</p>
         <p>${drawInfo}</p>
 
-        <h3 style="font-size:20px;margin:16px 0 8px;font-weight:700">Premios</h3>
+        ${prizes.length ? `<h3 style="font-size:20px;margin:16px 0 8px;font-weight:700">${escapeHtml(prizesConfig.title)}</h3>
         <ul style="margin:8px 0 16px; padding-left:20px; list-style:none">
-          ${prizes.map((p) => `<li style="margin:8px 0; padding-left:20px; position:relative">✨ <strong>${p}</strong></li>`).join("")}
-        </ul>
+          ${prizes.map((p) => `<li style="margin:8px 0; padding-left:20px; position:relative">✨ <strong>${escapeHtml(p)}</strong></li>`).join("")}
+        </ul>` : ""}
 
         ${infoHtml}
       </div>
@@ -230,7 +232,7 @@ export function createMailService({ mode = "file" } = {}) {
   }
 
   return {
-    async sendPurchaseEmail({ to, numbers, orderId, amount }) {
+    async sendPurchaseEmail({ to, numbers, orderId, amount, prizesConfig }) {
       if (!to || mode === "test") return;
 
       const startedAt = Date.now();
@@ -246,7 +248,7 @@ export function createMailService({ mode = "file" } = {}) {
         "BONO NACIONAL Familias AME Argentina <bono@fameargentina.org.ar>";
       const bcc = process.env.ADMIN_EMAIL || undefined;
 
-      const { subject, text, html } = renderTemplate({ numbers, orderId, amount });
+      const { subject, text, html } = renderTemplate({ numbers, orderId, amount, prizesConfig });
 
       mlog.info({ from, bcc, subject }, "[MAIL] sendPurchaseEmail start");
 

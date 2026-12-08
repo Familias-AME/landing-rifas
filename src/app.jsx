@@ -8,7 +8,21 @@ import { ErrorPage } from "./components/ErrorPage";
 import { PanelPage } from "./components/PanelPage";
 import { LoginPage } from "./components/LoginPage";
 import { TicketSectionWrapper } from "./components/TicketSectionWrapper";
+import { usePublicConfig } from "./utils/usePublicConfig";
 
+function LandingPage() {
+  const config = usePublicConfig("/config");
+
+  return (
+    <>
+      <Header />
+      <AboutSection />
+      <TicketSectionWrapper config={config} />
+      <PrizesSection config={config?.prizes_config} />
+      <Footer />
+    </>
+  );
+}
 
 export function App() {
   const path = window.location.pathname;
@@ -38,13 +52,5 @@ export function App() {
     return <LoginPage />;
   }
 
-  return (
-    <>
-      <Header />
-      <AboutSection />
-      <TicketSectionWrapper />
-      <PrizesSection />
-      <Footer />
-    </>
-  );
+  return <LandingPage />;
 }

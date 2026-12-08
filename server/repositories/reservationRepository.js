@@ -8,7 +8,7 @@ export function createReservationRepository(db) {
      * - No “falla”: si no hay suficientes, devuelve ok=false
      * - Deja historial en order_tickets
      */
-    async reserveRandomTickets(orderId, quantity, client) {
+    async reserveRandomTickets(orderId, campaignId, quantity, client) {
       const executor = getExecutor(client);
 
       const { rows } = await executor.query(
@@ -16,19 +16,21 @@ export function createReservationRepository(db) {
         WITH candidates AS (
           SELECT t.number
           FROM tickets t
-          WHERE NOT EXISTS (
+          WHERE t.campaign_id = $2
+          AND NOT EXISTS (
             SELECT 1
             FROM order_tickets ot
-            WHERE ot.ticket_number = t.number
+            WHERE ot.campaign_id = t.campaign_id
+              AND ot.ticket_number = t.number
               AND ot.released_at IS NULL
           )
           ORDER BY random()
-          LIMIT $2
+          LIMIT $3
           FOR UPDATE SKIP LOCKED
         ),
         inserted AS (
-          INSERT INTO order_tickets (order_id, ticket_number)
-          SELECT $1, c.number
+          INSERT INTO order_tickets (order_id, campaign_id, ticket_number)
+          SELECT $1, $2, c.number
           FROM candidates c
           RETURNING ticket_number
         )
@@ -36,7 +38,7 @@ export function createReservationRepository(db) {
         FROM inserted
         ORDER BY ticket_number;
         `,
-        [orderId, quantity]
+        [orderId, campaignId, quantity]
       );
 
       const numbers = rows.map(r => r.ticket_number.trim());
@@ -68,47 +70,49 @@ export function createReservationRepository(db) {
 			return rowCount;
 		},
 
-    async getPaidAmountTotal(client) {
+    async getPaidAmountTotal(campaignId, client) {
       const executor = getExecutor(client);
       const { rows } = await executor.query(`
         SELECT COALESCE(SUM(amount), 0)::bigint AS total
         FROM orders
-        WHERE status = 'PAID'
-      `);
+        WHERE status = 'PAID' AND campaign_id = $1
+      `, [campaignId]);
       return Number(rows[0].total);
     },
 
-    async getTicketsSold(client) {
+    async getTicketsSold(campaignId, client) {
       const executor = getExecutor(client);
       const { rows } = await executor.query(`
         SELECT COUNT(*)::int AS tickets_sold
         FROM order_tickets ot
         JOIN orders o ON o.id = ot.order_id
         WHERE o.status = 'PAID'
+          AND o.campaign_id = $1
           AND ot.released_at IS NULL
-      `);
+      `, [campaignId]);
       return rows[0].tickets_sold;
     },
 
-    async getTicketsPending(client) {
+    async getTicketsPending(campaignId, client) {
       const executor = getExecutor(client);
       const { rows } = await executor.query(`
         SELECT COUNT(*)::int AS tickets_pending
         FROM order_tickets ot
         JOIN orders o ON o.id = ot.order_id
         WHERE o.status = 'PENDING'
+          AND o.campaign_id = $1
           AND ot.released_at IS NULL
-      `);
+      `, [campaignId]);
       return rows[0].tickets_pending;
     },
 
-    async getSalesByPack(client) {
+    async getSalesByPack(campaignId, client) {
       const executor = getExecutor(client);
       const { rows } = await executor.query(`
         WITH paid_orders AS (
           SELECT o.id
           FROM orders o
-          WHERE o.status = 'PAID'
+          WHERE o.status = 'PAID' AND o.campaign_id = $1
         ),
         qty_per_order AS (
           SELECT
@@ -123,14 +127,14 @@ export function createReservationRepository(db) {
         WHERE qty IN (1,3,5,10,20)
         GROUP BY qty
         ORDER BY qty;
-      `);
+      `, [campaignId]);
 
       const packs = { "1": 0, "3": 0, "5": 0, "10": 0, "20": 0 };
       for (const r of rows) packs[String(r.qty)] = r.count;
       return packs;
     },
 
-    async getTicketsStatus(ticketNumbers, client) {
+    async getTicketsStatus(campaignId, ticketNumbers, client) {
       const executor = getExecutor(client);
 
       const { rows } = await executor.query(
@@ -147,13 +151,15 @@ export function createReservationRepository(db) {
           o.expires_at
         FROM tickets t
         LEFT JOIN order_tickets ot
-          ON ot.ticket_number = t.number
+          ON ot.campaign_id = t.campaign_id
+          AND ot.ticket_number = t.number
         AND ot.released_at IS NULL
         LEFT JOIN orders o
           ON o.id = ot.order_id
-        WHERE t.number = ANY($1::text[])
+        WHERE t.campaign_id = $1
+          AND t.number = ANY($2::text[])
         `,
-        [ticketNumbers]
+        [campaignId, ticketNumbers]
       );
 
       // Nota: si te pasan un ticket que NO existe en tickets, no aparece acá.

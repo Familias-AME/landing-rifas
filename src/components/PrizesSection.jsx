@@ -1,26 +1,25 @@
-const prizes = [
-  { place: '🥇 1º Premio', description: 'Orden de compra para Smart TV de 50 pulgadas 📺' },
-  { place: '🥈 2º Premio', description: 'Kamado (¡ideal para tus mejores asados!) 🔥' },
-  { place: '🥉 3º Premio', description: 'Orden de compra para Tablet 📱' },
-  { place: '🏅 4º Premio', description: 'Orden de compra para Dron 🚁' },
-  { place: '🎁 5º Premio', description: 'Orden de compra en ConriBaby' },
-];
+export const DEFAULT_PRIZES_SUBTITLE = "Participás automáticamente por alguno de estos premios";
 
-export function PrizesSection({ variant = "default" } = {}) {
+export function PrizesSection({ config, variant = "default" }) {
+  if (!config) return null;
+
+  const subtitle = config.subtitle ?? DEFAULT_PRIZES_SUBTITLE;
   const sectionBg = variant === "plain" ? "bg-transparent" : "bg-fame-green/10";
-  
+
   return (
     <section className={`${sectionBg} px-5 py-14 text-center`}>
-      <h2 className="mb-3 text-3xl font-extrabold text-fame-black">
-        Premios
+      <h2 className={`${subtitle ? "mb-3" : "mb-10"} text-3xl font-extrabold text-fame-black`}>
+        {config.title}
       </h2>
-      <p className="mb-10 text-sm text-fame-black/70">
-        Participás automáticamente por alguno de estos premios
-      </p>
+      {subtitle && (
+        <p className="mb-10 whitespace-pre-line text-sm text-fame-black/70">
+          {subtitle}
+        </p>
+      )}
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-        {prizes.map((prize, idx) => {
-          const isFirst = idx === 0;
+        {config.items.map((prize, idx) => {
+          const isMain = idx === config.main_index;
 
           return (
             <div
@@ -30,7 +29,7 @@ export function PrizesSection({ variant = "default" } = {}) {
                 rounded-2xl p-6 text-center
                 shadow-sm transition-all duration-300
                 hover:-translate-y-1 hover:shadow-lg
-                ${isFirst
+                ${isMain
                   ? 'bg-fame-accent/30 ring-2 ring-fame-accent'
                   : 'bg-white ring-1 ring-fame-black/10'}
               `}
@@ -39,12 +38,12 @@ export function PrizesSection({ variant = "default" } = {}) {
               <span
                 className={`
                   mb-3 rounded-full px-4 py-1 text-sm font-bold
-                  ${isFirst
+                  ${isMain
                     ? 'bg-fame-accent text-fame-black'
                     : 'bg-fame-soft/20 text-fame-black'}
                 `}
               >
-                {prize.place}
+                {idx + 1}º Premio
               </span>
 
               {/* Descripción */}
@@ -52,8 +51,8 @@ export function PrizesSection({ variant = "default" } = {}) {
                 {prize.description}
               </p>
 
-              {/* Destacado visual 1º */}
-              {isFirst && (
+              {/* Premio principal */}
+              {isMain && (
                 <div className="mt-4 text-xs font-semibold text-fame-black/70">
                   ⭐ Premio principal
                 </div>

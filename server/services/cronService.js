@@ -68,7 +68,7 @@ export function createCronService({ db, mercadoPagoService, orderService, mailSe
             orderService.handlePaymentApproved(order.id, paymentId, amount, client)
           );
 
-          const { changed, paidOrder } = result || {};
+          const { changed, order: paidOrder } = result || {};
           if (changed === 1) stats.paid += 1;
 
           olog.info({ changed, amount, paymentId }, "[CRON-SERVICE] payment approved handled");
@@ -78,6 +78,7 @@ export function createCronService({ db, mercadoPagoService, orderService, mailSe
               await mailService.sendPurchaseEmail({
                 to: paidOrder.email,
                 numbers: paidOrder.tickets.filter(t => t.active).map(t => t.number),
+                prizesConfig: paidOrder.prizesConfig,
                 orderId: order.id,
                 amount,
               });
