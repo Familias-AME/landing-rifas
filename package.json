@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Backend para sistema de rifas con pagos via MercadoPago",
   "scripts": {
+    "mail:preview": "node server/scripts/previewMail.js",
     "server": "node server/index.js",
     "worker": "node server/worker.js",
     "dev": "NODE_ENV=development concurrently \"vite\" \"node server/index.js\"",
