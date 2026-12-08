@@ -35,7 +35,7 @@ export const up = (pgm) => {
   pgm.sql(`ALTER TABLE tickets ADD COLUMN IF NOT EXISTS campaign_id uuid`);
   pgm.sql(`
     UPDATE tickets
-    SET campaign_id = (SELECT id FROM campaigns WHERE slug = 'legacy')
+    SET campaign_id = (SELECT id FROM campaigns WHERE code = 'reyes_2026')
     WHERE campaign_id IS NULL
   `);
   pgm.sql(`ALTER TABLE tickets ALTER COLUMN campaign_id SET NOT NULL`);
@@ -47,7 +47,8 @@ export const up = (pgm) => {
       END IF;
     END $$;
   `);
-  pgm.sql(`ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_pkey CASCADE`);
+  pgm.sql(`ALTER TABLE IF EXISTS order_tickets DROP CONSTRAINT IF EXISTS order_tickets_ticket_number_fkey`);
+  pgm.sql(`ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_pkey`);
   pgm.addConstraint('tickets', 'tickets_pkey', { primaryKey: ['campaign_id', 'number'] });
 
   pgm.createTable('orders', {
@@ -64,7 +65,7 @@ export const up = (pgm) => {
   pgm.sql(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS campaign_id uuid`);
   pgm.sql(`
     UPDATE orders
-    SET campaign_id = (SELECT id FROM campaigns WHERE slug = 'legacy')
+    SET campaign_id = (SELECT id FROM campaigns WHERE code = 'reyes_2026')
     WHERE campaign_id IS NULL
   `);
   pgm.sql(`ALTER TABLE orders ALTER COLUMN campaign_id SET NOT NULL`);
@@ -116,10 +117,6 @@ export const up = (pgm) => {
   pgm.sql(`CREATE UNIQUE INDEX ux_ticket_active_reservation ON order_tickets (campaign_id, ticket_number) WHERE released_at IS NULL`);
 };
 
-export const down = (pgm) => {
-  pgm.dropTable('order_tickets', { cascade: true });
-  pgm.dropTable('orders', { cascade: true });
-  pgm.dropTable('tickets', { cascade: true });
-  pgm.dropTable('users', { cascade: true });
-  pgm.dropTable('campaigns', { cascade: true });
+export const down = () => {
+  throw new Error('Para revertir la migración 001, restaurá el respaldo anterior a la migración.');
 };
