@@ -5,7 +5,7 @@ import { OrderPrizesSection } from './OrderPrizesSection';
 export function PendingPage() {
   return (
     <div className="min-h-screen flex flex-col">
-      <Header />
+      <Header variant="campaign" />
 
       <main className="flex-1 bg-fame-green/10 px-6 py-12">
         <div className="mx-auto max-w-4xl text-center">

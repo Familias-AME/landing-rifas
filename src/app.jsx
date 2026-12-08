@@ -15,7 +15,7 @@ function LandingPage() {
 
   return (
     <>
-      <Header />
+      <Header variant="campaign" />
       <AboutSection />
       <TicketSectionWrapper config={config} />
       <PrizesSection config={config?.prizes_config} />

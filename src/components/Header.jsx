@@ -1,4 +1,29 @@
 export function Header({ variant = "default" } = {}) {
+  if (variant === "campaign") {
+    return (
+      <header className="bg-[#fdf8f2]">
+        <h1>
+          <picture className="block">
+            <source
+              media="(max-width: 767px)"
+              srcSet="/assets/Portada-Reyes-2027-Mobile-V2.png"
+              width="1672"
+              height="941"
+            />
+            <img
+              src="/assets/Portada-Reyes-2027.png"
+              alt="Familias AME Argentina. Este año, los Reyes somos todos. Bono de Reyes 2027."
+              width="1672"
+              height="941"
+              fetchPriority="high"
+              className="mx-auto block h-auto max-h-[min(40svh,22rem)] w-auto max-w-full object-contain"
+            />
+          </picture>
+        </h1>
+      </header>
+    );
+  }
+
   const whitoutImage = variant === "withoutImage";
   return (
     <header className="text-center shadow-sm">
