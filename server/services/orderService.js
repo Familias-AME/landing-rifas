@@ -156,25 +156,7 @@ export function createOrderService(db, orderRepo, reservationRepo, { campaignId,
     },
 
     async getStats(campaignId) {
-      const client = await db.connect();
-      try {
-        const currentCampaignId = campaignId ?? await requireCampaignId();
-        const [amountTotal, ticketsSold, ticketsPending, packs] = await Promise.all([
-          reservationRepo.getPaidAmountTotal(currentCampaignId, client),
-          reservationRepo.getTicketsSold(currentCampaignId, client),
-          reservationRepo.getTicketsPending(currentCampaignId, client),
-          reservationRepo.getSalesByPack(currentCampaignId, client),
-        ]);
-
-        return {
-          amountTotal,
-          ticketsSold,
-          ticketsPending,
-          packs,
-        };
-      } finally {
-        client.release();
-      }
+      return reservationRepo.getStats(await requireCampaignId(campaignId));
     }
   };
 }

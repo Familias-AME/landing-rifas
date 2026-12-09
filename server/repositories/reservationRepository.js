@@ -70,68 +70,35 @@ export function createReservationRepository(db) {
 			return rowCount;
 		},
 
-    async getPaidAmountTotal(campaignId, client) {
-      const executor = getExecutor(client);
-      const { rows } = await executor.query(`
-        SELECT COALESCE(SUM(amount), 0)::bigint AS total
-        FROM orders
-        WHERE status = 'PAID' AND campaign_id = $1
-      `, [campaignId]);
-      return Number(rows[0].total);
-    },
-
-    async getTicketsSold(campaignId, client) {
-      const executor = getExecutor(client);
-      const { rows } = await executor.query(`
-        SELECT COUNT(*)::int AS tickets_sold
-        FROM order_tickets ot
-        JOIN orders o ON o.id = ot.order_id
-        WHERE o.status = 'PAID'
-          AND o.campaign_id = $1
-          AND ot.released_at IS NULL
-      `, [campaignId]);
-      return rows[0].tickets_sold;
-    },
-
-    async getTicketsPending(campaignId, client) {
-      const executor = getExecutor(client);
-      const { rows } = await executor.query(`
-        SELECT COUNT(*)::int AS tickets_pending
-        FROM order_tickets ot
-        JOIN orders o ON o.id = ot.order_id
-        WHERE o.status = 'PENDING'
-          AND o.campaign_id = $1
-          AND ot.released_at IS NULL
-      `, [campaignId]);
-      return rows[0].tickets_pending;
-    },
-
-    async getSalesByPack(campaignId, client) {
-      const executor = getExecutor(client);
-      const { rows } = await executor.query(`
-        WITH paid_orders AS (
-          SELECT o.id
+    async getStats(campaignId) {
+      const { rows } = await db.query(`
+        WITH per_order AS (
+          SELECT o.status, o.amount, COUNT(ot.order_id) AS qty
           FROM orders o
-          WHERE o.status = 'PAID' AND o.campaign_id = $1
-        ),
-        qty_per_order AS (
-          SELECT
-            ot.order_id,
-            COUNT(*) FILTER (WHERE ot.released_at IS NULL)::int AS qty
-          FROM order_tickets ot
-          JOIN paid_orders po ON po.id = ot.order_id
-          GROUP BY ot.order_id
+          LEFT JOIN order_tickets ot ON ot.order_id = o.id AND ot.released_at IS NULL
+          WHERE o.campaign_id = $1 AND o.status IN ('PAID', 'PENDING')
+          GROUP BY o.id
         )
-        SELECT qty, COUNT(*)::int AS count
-        FROM qty_per_order
-        WHERE qty IN (1,3,5,10,20)
-        GROUP BY qty
-        ORDER BY qty;
+        SELECT
+          COALESCE(SUM(amount) FILTER (WHERE status = 'PAID'), 0)::bigint AS amount_total,
+          COALESCE(SUM(qty) FILTER (WHERE status = 'PAID'), 0)::int AS tickets_sold,
+          COALESCE(SUM(qty) FILTER (WHERE status = 'PENDING'), 0)::int AS tickets_pending,
+          json_build_object(
+            '1', COUNT(*) FILTER (WHERE status = 'PAID' AND qty = 1),
+            '3', COUNT(*) FILTER (WHERE status = 'PAID' AND qty = 3),
+            '5', COUNT(*) FILTER (WHERE status = 'PAID' AND qty = 5),
+            '10', COUNT(*) FILTER (WHERE status = 'PAID' AND qty = 10),
+            '20', COUNT(*) FILTER (WHERE status = 'PAID' AND qty = 20)
+          ) AS packs
+        FROM per_order
       `, [campaignId]);
-
-      const packs = { "1": 0, "3": 0, "5": 0, "10": 0, "20": 0 };
-      for (const r of rows) packs[String(r.qty)] = r.count;
-      return packs;
+      const stats = rows[0];
+      return {
+        amountTotal: Number(stats.amount_total),
+        ticketsSold: stats.tickets_sold,
+        ticketsPending: stats.tickets_pending,
+        packs: stats.packs,
+      };
     },
 
     async getTicketsStatus(campaignId, ticketNumbers, client) {

@@ -422,9 +422,9 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.get("/admin/orders", requireAuth, requireRole("admin"), async (req, res) => {
     try {
-      const campaign = await campaignRepository.getByCode(req.query.campaignCode);
-      if (!campaign) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
-      const orders = await orderService.getOrders(campaign.id);
+      const campaignId = await campaignRepository.getIdByCode(req.query.campaignCode);
+      if (!campaignId) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      const orders = await orderService.getOrders(campaignId);
       req.log.info({ total: orders.length }, "[ADMIN] ADMIN_ORDERS_OK");
       return res.status(200).json({
         ok: true,
@@ -442,9 +442,9 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
 
   app.get("/admin/stats", requireAuth, requireRole("admin", "viewer"), async (req, res) => {
     try {
-      const campaign = await campaignRepository.getByCode(req.query.campaignCode);
-      if (!campaign) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
-      const stats = await orderService.getStats(campaign.id);
+      const campaignId = await campaignRepository.getIdByCode(req.query.campaignCode);
+      if (!campaignId) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      const stats = await orderService.getStats(campaignId);
       req.log.info({ stats }, "[ADMIN] STATS_OK");
       return res.status(200).json({ ok: true, stats });
     } catch (err) {

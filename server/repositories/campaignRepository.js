@@ -127,6 +127,11 @@ export function createCampaignRepository(db) {
       );
       return rows[0] ? (await withPromotions(rows, executor))[0] : null;
     },
+    async getIdByCode(code) {
+      const { rows } = await db.query("SELECT id FROM campaigns WHERE code = $1", [code]);
+      return rows[0]?.id ?? null;
+    },
+
     async getByCode(code, client) {
       const executor = client ?? db;
       const { rows } = await executor.query(`SELECT id, code, name, status, from_date, to_date, unit_price FROM campaigns WHERE code = $1`, [code]);
