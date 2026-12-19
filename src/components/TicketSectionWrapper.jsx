@@ -1,7 +1,23 @@
 import { TicketSection } from "./TicketSection";
 
+function TicketSectionSkeleton() {
+  return (
+    <section
+      className="grid min-h-128 place-items-center bg-fame-green/10 px-6 py-10 sm:min-h-112 md:min-h-100"
+      aria-busy="true"
+      aria-label="Cargando información de la venta"
+    >
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 motion-safe:animate-pulse" aria-hidden="true">
+        <div className="mb-3 h-7 w-2/3 rounded-lg bg-fame-black/10" />
+        <div className="h-4 w-full rounded bg-fame-black/10" />
+        <div className="h-4 w-4/5 rounded bg-fame-black/10" />
+      </div>
+    </section>
+  );
+}
+
 export function TicketSectionWrapper({ config }) {
-  if (config === null) return null;
+  if (config === null) return <TicketSectionSkeleton />;
   if (!config.ticketsEnabled || !config.campaign) {
     return (
       <div className="	w-full bg-fame-green/10">

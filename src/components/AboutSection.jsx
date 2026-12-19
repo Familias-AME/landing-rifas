@@ -17,10 +17,9 @@ export function AboutSection() {
               país e impulsamos la investigación y la pesquisa neonatal de la atrofia muscular espinal (AME).
             </p>
           </div>
-          <img
-            src="/assets/rey-corona.png"
-            alt=""
-            className="pointer-events-none absolute -bottom-10 right-0 hidden w-60 select-none opacity-95 drop-shadow-lg lg:block"
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 right-0 hidden aspect-square w-60 bg-contain bg-no-repeat opacity-95 drop-shadow-lg lg:block lg:bg-[url('/assets/rey-corona.webp')]"
           />
         </div>
 
