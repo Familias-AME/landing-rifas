@@ -6,12 +6,13 @@ export function Header({ variant = "default" } = {}) {
           <picture className="block aspect-[1672/941] w-full max-h-[min(40svh,22rem)]">
             <source
               media="(max-width: 767px)"
-              srcSet="/assets/Portada-Reyes-2027-Mobile-V2.png"
-              width="1672"
-              height="941"
+              sizes="min(100vw, 39.1rem)"
+              srcSet="/assets/Portada-Reyes-2027-Mobile-V2-840.webp 840w, /assets/Portada-Reyes-2027-Mobile-V2-1280.webp 1280w"
             />
             <img
-              src="/assets/Portada-Reyes-2027.png"
+              sizes="39.1rem"
+              srcSet="/assets/Portada-Reyes-2027-840.webp 840w, /assets/Portada-Reyes-2027-1280.webp 1280w"
+              src="/assets/Portada-Reyes-2027-1280.webp"
               alt="Familias AME Argentina. Este año, los Reyes somos todos. Bono de Reyes 2027."
               width="1672"
               height="941"
