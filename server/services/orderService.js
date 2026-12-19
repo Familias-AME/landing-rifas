@@ -155,6 +155,10 @@ export function createOrderService(db, orderRepo, reservationRepo, { campaignId,
       return orderRepo.getAllOrders(campaignId ?? await requireCampaignId());
     },
 
+    async getDailyStats(campaignCode) {
+      return orderRepo.getDailyStats(campaignCode);
+    },
+
     async getStats(campaignId) {
       const client = await db.connect();
       try {

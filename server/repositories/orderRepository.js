@@ -115,6 +115,34 @@ export function createOrderRepository(db) {
       };
     },
 
+    async getDailyStats(campaignCode, client) {
+      // Keep one row per paid order before summing amounts, even with zero active tickets.
+      const { rows } = await getExecutor(client).query(`
+        WITH purchases AS (
+          SELECT o.id, o.amount,
+                 (o.updated_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS day,
+                 COUNT(ot.ticket_number) AS tickets
+          FROM campaigns c
+          LEFT JOIN orders o ON o.campaign_id = c.id AND o.status = 'PAID'
+          LEFT JOIN order_tickets ot ON ot.order_id = o.id AND ot.released_at IS NULL
+          WHERE c.code = $1
+          GROUP BY o.id
+        )
+        SELECT to_char(day, 'YYYY-MM-DD') AS date,
+               SUM(tickets)::int AS "ticketsSold",
+               COALESCE(SUM(amount), 0) AS "amountTotal",
+               COUNT(id)::int AS "paidOrders"
+        FROM purchases
+        GROUP BY day
+        ORDER BY day
+      `, [campaignCode]);
+
+      if (!rows.length) return null;
+      // A campaign without payments produces a single null day from the left join.
+      if (!rows[0].date) return [];
+      return rows.map(row => ({ ...row, amountTotal: Number(row.amountTotal) }));
+    },
+
     async getAllOrders(campaignId, client) {
       const executor = getExecutor(client);
 

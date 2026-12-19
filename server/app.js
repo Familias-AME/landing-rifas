@@ -440,6 +440,21 @@ export function createApp({ orderService, mercadoPagoService, mailService, authS
     }
   });
 
+  app.get("/admin/stats/daily", requireAuth, requireRole("admin", "viewer"), async (req, res) => {
+    const { campaignCode } = req.query;
+    if (typeof campaignCode !== "string" || !campaignCode.trim()) {
+      return res.status(400).json({ ok: false, error: "INVALID_CAMPAIGN_CODE" });
+    }
+    try {
+      const days = await orderService.getDailyStats(campaignCode);
+      if (!days) return res.status(404).json({ ok: false, error: "CAMPAIGN_NOT_FOUND" });
+      return res.set("Cache-Control", "no-store").json({ ok: true, days });
+    } catch (err) {
+      req.log.error({ err }, "[ADMIN] DAILY_STATS_ERROR");
+      return res.status(500).json({ ok: false, error: "INTERNAL_ERROR" });
+    }
+  });
+
   app.get("/admin/stats", requireAuth, requireRole("admin", "viewer"), async (req, res) => {
     try {
       const campaign = await campaignRepository.getByCode(req.query.campaignCode);
